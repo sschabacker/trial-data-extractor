@@ -1,0 +1,27 @@
+# Database and local state — never publish
+tde.db
+status_store.json
+qc_worklist.csv
+
+# Excel exports and export folders
+*.xlsx
+Trial Excel Exports/
+
+# Working data folders
+grouped/
+converted_pdfs/
+Previous/
+
+# Real trial PDFs — but keep the synthetic sample
+*.pdf
+!sample_data/*.pdf
+
+# Python + build cruft
+__pycache__/
+*.pyc
+build/
+dist/
+.venv/
+
+# OS
+.DS_Store

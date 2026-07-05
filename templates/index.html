@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trial Data Extractor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:           #f0f4fa;
+    --bg2:          #e4ecf7;
+    --surface:      #ffffff;
+    --surface2:     #f7f9fd;
+    --border:       #c8d6eb;
+    --border2:      #b0c4de;
+    --text:         #0d1b2e;
+    --text2:        #2c3e5a;
+    --muted:        #5a7299;
+    --accent:       #1a56db;
+    --accent-light: #e8f0fe;
+    --accent-dark:  #0f3a9e;
+
+    --verified:        #0a7c3e;
+    --verified-bg:     #e6f4ed;
+    --verified-border: #7ecba1;
+
+    --flagged:         #c0152a;
+    --flagged-bg:      #fde8eb;
+    --flagged-border:  #f0909a;
+    --cellflag:        #7c3aed;
+    --cellflag-bg:     #f3e8ff;
+    --cellflag-border: #c4b5fd;
+    --reflagged:       #2563eb;
+    --reflagged-bg:    #e0ecff;
+    --reflagged-border:#93c5fd;
+
+    --unverified:        #92520a;
+    --unverified-bg:     #fef3e2;
+    --unverified-border: #f6c76a;
+
+    --shadow-sm: 0 1px 3px rgba(13,27,46,0.08), 0 1px 2px rgba(13,27,46,0.04);
+    --shadow-md: 0 4px 12px rgba(13,27,46,0.10), 0 2px 4px rgba(13,27,46,0.06);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    padding: 0 28px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .header-left { display: flex; align-items: center; gap: 14px; }
+
+  .logo {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--surface);
+    letter-spacing: 0.08em;
+    background: var(--accent);
+    padding: 4px 10px;
+    border-radius: 5px;
+  }
+
+  .header-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .header-version {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 700; color: var(--muted);
+    border: 1px solid var(--border2); border-radius: 4px;
+    padding: 2px 6px; letter-spacing: 0.08em;
+  }
+
+  .qc-bar { display: flex; align-items: center; gap: 20px; }
+
+  .qc-stat {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 500;
+  }
+
+  .qc-dot   { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .qc-count { font-weight: 700; font-size: 17px; min-width: 20px; }
+
+  .qc-stat.unverified .qc-dot   { background: var(--unverified); }
+  .qc-stat.unverified .qc-count { color: var(--unverified); }
+  .qc-stat.unverified           { color: var(--unverified); }
+
+  .qc-stat.flagged .qc-dot   { background: var(--flagged); }
+  .qc-stat.flagged .qc-count { color: var(--flagged); }
+  .qc-stat.flagged           { color: var(--flagged); }
+
+  .qc-stat.verified .qc-dot   { background: var(--verified); }
+  .qc-stat.verified .qc-count { color: var(--verified); }
+  .qc-stat.verified           { color: var(--verified); }
+
+  .qc-stat.reflagged .qc-dot   { background: var(--reflagged); }
+  .qc-stat.reflagged .qc-count { color: var(--reflagged); }
+  .qc-stat.reflagged           { color: var(--reflagged); }
+
+  .hdivider { width: 1px; height: 24px; background: var(--border2); }
+
+  /* BUTTONS */
+  .btn {
+    border: none; border-radius: 7px; cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px; font-weight: 600;
+    padding: 9px 18px;
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover  { filter: brightness(0.93); }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+
+  .btn-primary  { background: var(--accent); color: #fff; box-shadow: var(--shadow-sm); }
+  .btn-secondary { background: var(--surface); color: var(--text2); border: 1.5px solid var(--border2); }
+  .btn-export   {
+    background: var(--surface); color: var(--accent);
+    border: 1.5px solid var(--accent); font-size: 13px;
+  }
+  .btn-bulk {
+    background: var(--verified-bg); color: var(--verified);
+    border: 1.5px solid var(--verified-border);
+    display: none;
+  }
+  .btn-bulk.show { display: inline-flex; }
+  .btn-bulk-flag {
+    background: var(--flagged-bg); color: var(--flagged);
+    border: 1.5px solid var(--flagged-border);
+    border-radius: 7px; font-size: 13px; font-weight: 600;
+    padding: 9px 18px; cursor: pointer; display: none;
+    font-family: 'Inter', sans-serif;
+  }
+  .btn-bulk-flag.show { display: inline-flex; }
+
+  /* MAIN LAYOUT */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 6px 460px;
+    grid-template-rows: auto 1fr;
+    height: calc(100vh - 60px);
+  }
+
+  /* INPUT STRIP */
+  .input-strip {
+    grid-column: 1 / 4;
+    border-bottom: 2px solid var(--border);
+    padding: 14px 24px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .input-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.09em;
+    color: var(--muted);
+    white-space: nowrap;
+    background: var(--bg2);
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  .path-input {
+    background: var(--bg);
+    border: 1.5px solid var(--border2);
+    border-radius: 7px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 9px 14px;
+    flex: 1;
+    min-width: 220px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .path-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(26,86,219,0.12);
+  }
+  .path-input::placeholder { color: var(--muted); opacity: 0.7; }
+
+  .strip-divider { width: 1px; height: 28px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+
+  .sort-select {
+    background: var(--bg);
+    border: 1.5px solid var(--border2);
+    border-radius: 7px;
+    color: var(--text2);
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 600;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* LOG TABLE */
+  .log-panel { overflow-y: auto; border-right: 2px solid var(--border); background: var(--bg); }
+
+  .log-empty {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; gap: 12px;
+    color: var(--muted); font-size: 15px;
+  }
+  .log-empty-icon { font-size: 40px; opacity: 0.3; }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead { position: sticky; top: 0; z-index: 10; background: var(--surface); box-shadow: var(--shadow-sm); }
+
+  th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+    background: var(--surface);
+  }
+  tbody tr:nth-child(even) { background: var(--surface2); }
+  tbody tr:hover    { background: var(--accent-light) !important; }
+  tbody tr.selected { background: #dce8fc !important; border-left: 3px solid var(--accent); }
+  tbody tr.flagged-row { background: var(--flagged-bg) !important; }
+  tbody tr.flagged-row:hover { background: #fbd0d5 !important; }
+  tbody tr.verified-row { background: var(--verified-bg) !important; }
+  tbody tr.verified-row:hover { background: #c8ecd9 !important; }
+  tbody tr.recheck-row { background: var(--reflagged-bg) !important; }
+  tbody tr.recheck-row:hover { background: #cfe0ff !important; }
+
+  /* Flag preset radio list */
+  .flag-presets { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
+  .flag-preset {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 12px; border: 1.5px solid var(--border2);
+    border-radius: 8px; cursor: pointer; font-size: 13px;
+    font-weight: 600; color: var(--text2); transition: all 0.12s;
+  }
+  .flag-preset:hover { border-color: var(--flagged); background: var(--flagged-bg); }
+  .flag-preset input { accent-color: var(--flagged); width: 15px; height: 15px; }
+  .flag-preset.chosen { border-color: var(--flagged); background: var(--flagged-bg); color: var(--flagged); }
+  .obj-suggest-btn {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    background: var(--accent-light); color: var(--accent-dark);
+    border: 1px solid var(--accent); border-radius: 4px;
+    padding: 2px 8px; cursor: pointer; transition: all 0.12s;
+  }
+  .obj-suggest-btn:hover { background: var(--accent); color: #fff; }
+
+  td { padding: 11px 16px; font-size: 13px; vertical-align: middle; color: var(--text2); }
+
+  td.filename {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    max-width: 190px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  td.year    { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); width: 58px; }
+  td.product { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text); }
+  td.crop    { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.location { font-size: 12px; color: var(--muted); }
+  td.target { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; padding: 3px 9px;
+    border-radius: 4px; text-transform: uppercase; white-space: nowrap;
+    border-width: 1.5px; border-style: solid;
+  }
+  .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+  .badge.UNVERIFIED { background: var(--unverified-bg); color: var(--unverified); border-color: var(--unverified-border); }
+  .badge.UNVERIFIED::before { background: var(--unverified); }
+  .badge.VERIFIED   { background: var(--verified-bg);   color: var(--verified);   border-color: var(--verified-border); }
+  .badge.VERIFIED::before   { background: var(--verified); }
+  .badge.FLAGGED    { background: var(--flagged-bg);    color: var(--flagged);    border-color: var(--flagged-border); }
+  .badge.FLAGGED::before    { background: var(--flagged); }
+  .badge.RECHECK    { background: var(--reflagged-bg); color: var(--reflagged); border-color: var(--reflagged-border); }
+  .badge.RECHECK::before    { background: var(--reflagged); }
+
+  /* Confidence chips (table "Fields" column + checker cards) */
+  .chip {
+    display: inline-flex; align-items: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 4px;
+    border: 1px solid transparent;
+    white-space: nowrap; margin-right: 4px;
+  }
+  .chip.ok    { background: var(--verified-bg);   color: var(--verified);   border-color: var(--verified-border); }
+  .chip.warn  { background: var(--unverified-bg); color: var(--unverified); border-color: var(--unverified-border); }
+  .chip.ambig { background: var(--flagged-bg);    color: var(--flagged);    border-color: var(--flagged-border); }
+  .chip.none  { background: var(--bg2);           color: var(--muted);      border-color: var(--border); }
+
+  /* Flagged? column: Y/N rollup + small format tag */
+  td.flagged-col { white-space: nowrap; }
+  .flag-yn {
+    display: inline-block; font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 700; width: 14px; text-align: center;
+    margin-right: 6px;
+  }
+  .flag-yn.yes { color: var(--flagged); }
+  .flag-yn.no  { color: var(--muted); opacity: 0.45; }
+  .fmt-tag {
+    display: inline-block; font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 2px 6px; border-radius: 4px; border: 1px solid transparent;
+    vertical-align: middle;
+  }
+  .fmt-tag.AIR { background: var(--bg2);          color: var(--muted);       border-color: var(--border); }
+
+  /* Per-field manual flag toggle (lives in the checker cards) */
+  .cell-flag-btn {
+    font-size: 12px; line-height: 1; background: transparent;
+    color: var(--muted); border: 1px solid var(--border2);
+    border-radius: 4px; padding: 2px 6px; cursor: pointer;
+    opacity: 0.55; transition: all 0.12s;
+  }
+  .cell-flag-btn:hover { opacity: 1; color: var(--flagged); border-color: var(--flagged-border); }
+  .cell-flag-btn.on {
+    opacity: 1; color: var(--flagged);
+    background: var(--flagged-bg); border-color: var(--flagged-border);
+  }
+  .check-card.cell-flagged { border-color: var(--flagged-border); box-shadow: inset 3px 0 0 var(--flagged); }
+
+  /* Sortable column headers */
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--accent); }
+  th.sorted { color: var(--accent); }
+  .sort-ind { font-size: 10px; }
+
+  /* Flagged? column: distinguish a structural (row) flag from a cell flag */
+  .flag-chip {
+    display: inline-block; font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.03em;
+    padding: 2px 5px; border-radius: 4px; margin-right: 4px;
+    vertical-align: middle; white-space: nowrap;
+  }
+  .flag-chip.struct { background: var(--flagged-bg);  color: var(--flagged);  border: 1px solid var(--flagged-border); }
+  .flag-chip.cell   { background: var(--cellflag-bg); color: var(--cellflag); border: 1px solid var(--cellflag-border); }
+  .flag-chip.recheck { background: var(--reflagged-bg); color: var(--reflagged); border: 1px solid var(--reflagged-border); }
+
+  /* A row carrying a manual cell flag gets a purple left edge so it reads as
+     different from a red structural flag at a glance. */
+  tbody tr.has-cell-flag td:first-child { box-shadow: inset 4px 0 0 0 var(--cellflag); }
+
+  /* RESIZE HANDLE */
+  .resize-handle {
+    width: 6px;
+    background: var(--border);
+    cursor: col-resize;
+    flex-shrink: 0;
+    transition: background 0.15s;
+    position: relative;
+    z-index: 50;
+  }
+  .resize-handle:hover,
+  .resize-handle.dragging { background: var(--accent); }
+
+  /* CHECKER PANEL */
+  .checker-panel {
+    display: flex; flex-direction: column;
+    background: var(--surface); overflow: hidden;
+    min-width: 300px;
+  }
+
+  .checker-header {
+    padding: 14px 22px;
+    border-bottom: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .checker-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  .checker-filename {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--accent); font-weight: 600;
+    max-width: 180px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+    flex: 1;
+  }
+
+  .btn-recheck {
+    background: var(--surface); color: var(--accent);
+    border: 1.5px solid var(--accent);
+    font-size: 11px; padding: 5px 10px;
+    display: none;
+  }
+  .btn-recheck.show { display: inline-flex; }
+
+  .checker-body { flex: 1; overflow-y: auto; padding: 16px 20px; background: var(--bg); }
+
+  .checker-empty {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; gap: 12px;
+    color: var(--muted); font-size: 14px;
+    text-align: center; padding: 24px;
+  }
+  .checker-empty-icon { font-size: 36px; opacity: 0.25; }
+
+  .checker-notice {
+    border: 1.5px solid var(--unverified-border);
+    background: var(--unverified-bg);
+    color: var(--unverified);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    margin-bottom: 14px;
+    line-height: 1.5;
+  }
+  .checker-notice.flagnote {
+    border-color: var(--flagged-border);
+    background: var(--flagged-bg);
+    color: var(--flagged);
+  }
+
+  .apply-bar {
+    border: 1.5px solid var(--accent);
+    background: var(--accent-light);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; font-size: 12.5px; color: var(--accent-dark);
+    font-weight: 600;
+  }
+
+  .check-card {
+    margin-bottom: 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    background: var(--surface);
+  }
+  .check-card.changed { border-color: var(--accent); }
+
+  .check-card-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text2);
+    background: var(--bg2);
+    padding: 8px 14px;
+    border-bottom: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .check-card-label .label-right { display: flex; align-items: center; gap: 6px; }
+
+  .btn-snippet {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    background: var(--surface); color: var(--muted);
+    border: 1px solid var(--border2); border-radius: 4px;
+    padding: 2px 7px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-snippet:hover { color: var(--accent); border-color: var(--accent); }
+
+  .check-row {
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .check-row:last-child { border-bottom: none; }
+
+  .check-row-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border-right: 1.5px solid var(--border);
+    display: flex; align-items: flex-start;
+    padding-top: 13px;
+  }
+  .check-row-label.extracted { color: var(--accent-dark); }
+  .check-row-label.source    { color: var(--muted); }
+  .check-row-label.fresh     { color: var(--verified); }
+
+  .check-row-value {
+    padding: 10px 14px;
+    font-size: 13px; line-height: 1.55;
+    word-break: break-word;
+    color: var(--text); background: var(--surface);
+  }
+  .check-row-value.empty { color: var(--muted); font-style: italic; }
+  .check-row-value.source-text {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--text2);
+    white-space: pre-wrap; background: var(--bg2);
+    line-height: 1.6;
+  }
+  .check-row-value.fresh-value { background: var(--verified-bg); color: var(--verified); font-weight: 600; }
+
+  .snippet-row {
+    border-top: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 10px 12px;
+  }
+  .snippet-row img {
+    width: 100%; display: block;
+    border: 1.5px solid var(--border2);
+    border-radius: 6px;
+    background: #fff;
+    cursor: zoom-in;
+  }
+
+  /* Snippet lightbox popup */
+  .snippet-modal-inner {
+    background: var(--surface);
+    border: 1.5px solid var(--border2);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+    width: min(92vw, 1100px);
+    max-height: 90vh;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .snippet-modal-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1.5px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .snippet-modal-bar span {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 0.05em; color: var(--text2);
+  }
+  .snippet-modal-body {
+    padding: 18px;
+    overflow: auto;
+    background: var(--bg2);
+  }
+  .snippet-modal-body img {
+    width: 100%; display: block;
+    border: 1.5px solid var(--border2);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .snippet-row .snippet-fail {
+    font-size: 11px; color: var(--muted); font-style: italic;
+  }
+
+  /* CHECKER ACTIONS */
+  .checker-actions {
+    padding: 14px 20px 8px 20px;
+    border-top: 2px solid var(--border);
+    display: flex; gap: 12px; flex-shrink: 0;
+    background: var(--surface);
+    box-shadow: 0 -2px 8px rgba(13,27,46,0.06);
+    flex-wrap: wrap;
+  }
+
+  .btn-verify {
+    flex: 1; font-size: 14px; font-weight: 700;
+    background: var(--verified-bg); color: var(--verified);
+    border: 2px solid var(--verified-border);
+  }
+  .btn-verify:hover { background: #c8ecd9; filter: none; }
+
+  .btn-flag {
+    flex: 1; font-size: 14px; font-weight: 700;
+    background: var(--flagged-bg); color: var(--flagged);
+    border: 2px solid var(--flagged-border);
+  }
+  .btn-flag:hover { background: #fac8cf; filter: none; }
+
+  .kbd-hint {
+    width: 100%;
+    text-align: center;
+    font-size: 11px; color: var(--muted);
+    padding-bottom: 8px;
+  }
+  .kbd-hint kbd {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(13,27,46,0.45);
+    display: none; align-items: center; justify-content: center;
+    z-index: 500; backdrop-filter: blur(3px);
+  }
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1.5px solid var(--border2);
+    border-radius: 12px;
+    padding: 28px;
+    width: 440px; max-width: 92vw;
+    box-shadow: var(--shadow-md);
+  }
+
+  .modal-title {
+    font-size: 15px; font-weight: 700;
+    color: var(--text); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .modal-body { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 22px; }
+  .modal-body .fname {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; color: var(--accent);
+    word-break: break-all;
+    display: block; margin-top: 6px;
+    background: var(--accent-light);
+    padding: 6px 10px; border-radius: 5px;
+  }
+
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+  .flag-textarea {
+    width: 100%;
+    min-height: 84px;
+    resize: vertical;
+    background: var(--bg);
+    border: 1.5px solid var(--border2);
+    border-radius: 7px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    outline: none;
+  }
+  .flag-textarea:focus {
+    border-color: var(--flagged);
+    box-shadow: 0 0 0 3px rgba(192,21,42,0.10);
+  }
+
+  /* FOLDER MODAL */
+  .folder-modal-body { max-height: 42vh; overflow-y: auto; margin-bottom: 18px; }
+
+  .folder-list-section { margin-bottom: 16px; }
+  .folder-list-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 8px; padding-bottom: 5px;
+    border-bottom: 1.5px solid var(--border);
+  }
+  .folder-list-title.new-color  { color: var(--verified); }
+  .folder-list-title.dupe-color { color: var(--unverified); }
+
+  .folder-file-item {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--text2);
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* PROGRESS / LOADING */
+  .loading-overlay {
+    position: fixed; inset: 0;
+    background: rgba(13,27,46,0.35);
+    display: none; align-items: center; justify-content: center;
+    z-index: 999; backdrop-filter: blur(2px);
+  }
+  .loading-overlay.show { display: flex; }
+
+  .loading-box {
+    background: var(--surface);
+    border: 1.5px solid var(--border2);
+    border-radius: 12px;
+    padding: 28px 36px;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 16px;
+    min-width: 280px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .spinner {
+    width: 30px; height: 30px;
+    border: 3px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.65s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-size: 14px; color: var(--text2); font-weight: 500;
+    text-align: center;
+  }
+
+  .progress-wrap {
+    width: 100%; display: none; flex-direction: column; gap: 6px; align-items: center;
+  }
+  .progress-wrap.show { display: flex; }
+
+  .progress-track {
+    width: 100%; height: 8px;
+    background: var(--bg2); border-radius: 4px;
+    overflow: hidden; border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 4px; transition: width 0.25s ease;
+    width: 0%;
+  }
+
+  .progress-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; color: var(--muted);
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface);
+    border-radius: 9px;
+    padding: 13px 20px;
+    font-size: 13px; font-weight: 500;
+    z-index: 9999;
+    transform: translateY(80px); opacity: 0;
+    transition: transform 0.22s ease, opacity 0.22s ease;
+    max-width: 340px; line-height: 1.5;
+    box-shadow: var(--shadow-md);
+    border-left: 4px solid var(--border2);
+  }
+  .toast.show  { transform: translateY(0); opacity: 1; }
+  .toast.success { border-left-color: var(--verified);   color: var(--verified); }
+  .toast.error   { border-left-color: var(--flagged);    color: var(--flagged); }
+  .toast.info    { border-left-color: var(--accent);     color: var(--text); }
+  .toast.warn    { border-left-color: var(--unverified); color: var(--unverified); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loading-text">Processing...</div>
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-label" id="progress-label">0 / 0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Duplicate modal -->
+<div class="modal-overlay" id="dupe-modal">
+  <div class="modal">
+    <div class="modal-title">⚠ Already in Log</div>
+    <div class="modal-body">
+      This file has already been processed:
+      <span class="fname" id="dupe-fname"></span>
+      Do you want to re-extract and overwrite the existing row?
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeDupeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmOverwrite()">Re-extract &amp; Overwrite</button>
+    </div>
+  </div>
+</div>
+
+<!-- Folder preview modal -->
+<div class="modal-overlay" id="folder-modal">
+  <div class="modal" style="width:520px">
+    <div class="modal-title" id="folder-modal-title">Folder Scan Results</div>
+    <div class="folder-modal-body" id="folder-modal-body"></div>
+    <div class="modal-actions" id="folder-modal-actions"></div>
+  </div>
+</div>
+
+<!-- Flag note modal -->
+<div class="modal-overlay" id="flag-modal">
+  <div class="modal">
+    <div class="modal-title">⚑ <span id="flag-modal-title">Flag for Review</span></div>
+    <div class="modal-body">
+      <span class="fname" id="flag-fname"></span>
+      <div class="flag-presets" id="flag-presets"></div>
+      <textarea class="flag-textarea" id="flag-note"
+                placeholder="Optional extra detail (added to the reason above)..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeFlagModal()">Cancel</button>
+      <button class="btn btn-flag" style="flex:0" onclick="submitFlag()">⚑ Flag</button>
+    </div>
+  </div>
+</div>
+
+<!-- Snippet lightbox -->
+<div class="modal-overlay" id="snippet-modal" onclick="closeSnippetModal()">
+  <div class="snippet-modal-inner" onclick="event.stopPropagation()">
+    <div class="snippet-modal-bar">
+      <span id="snippet-modal-title">PDF region</span>
+      <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px"
+              onclick="closeSnippetModal()">Close (Esc)</button>
+    </div>
+    <div class="snippet-modal-body" id="snippet-modal-body"></div>
+  </div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="header-left">
+    <div class="logo">TDE</div>
+    <div class="header-title">Trial Data Extractor</div>
+    <div class="header-version">v4.1</div>
+  </div>
+  <div class="qc-bar">
+    <div class="qc-stat unverified">
+      <div class="qc-dot"></div>
+      <span class="qc-count" id="count-unverified">0</span>
+      <span>unverified</span>
+    </div>
+    <div class="qc-stat flagged">
+      <div class="qc-dot"></div>
+      <span class="qc-count" id="count-flagged">0</span>
+      <span>flagged</span>
+    </div>
+    <div class="qc-stat reflagged">
+      <div class="qc-dot"></div>
+      <span class="qc-count" id="count-reflagged">0</span>
+      <span>recheck</span>
+    </div>
+    <div class="qc-stat verified">
+      <div class="qc-dot"></div>
+      <span class="qc-count" id="count-verified">0</span>
+      <span>verified</span>
+    </div>
+    <div class="hdivider"></div>
+    <button class="btn btn-export" onclick="exportExcel()">⬇ Export Excel</button>
+  </div>
+</header>
+
+<main id="main-grid">
+  <!-- Input strip -->
+  <div class="input-strip">
+    <span class="input-label">Single PDF</span>
+    <input type="text" class="path-input" id="path-input"
+           placeholder="Paste full path to a PDF and press Enter">
+    <button class="btn btn-secondary" onclick="pickFile()">Browse</button>
+    <button class="btn btn-primary" onclick="addByPath()">Add</button>
+    <div class="strip-divider"></div>
+    <span class="input-label">Folder</span>
+    <input type="text" class="path-input" id="folder-input"
+           placeholder="Paste folder path to scan all PDFs inside" style="max-width:300px">
+    <button class="btn btn-secondary" onclick="pickFolder()">Browse</button>
+    <button class="btn btn-secondary" onclick="scanFolder()">Scan Folder</button>
+    <button class="btn btn-secondary" id="reextract-btn" onclick="reextractAll()">↻ Re-extract all</button>
+    <button class="btn btn-secondary" id="clear-batch-btn" onclick="clearBatch()">Clear batch list</button>
+    <div class="strip-divider"></div>
+    <span class="input-label">View</span>
+    <select class="sort-select" id="batch-select" onchange="changeBatch(this.value)">
+      <option value="">Active</option>
+      <option value="__all__">All batches</option>
+    </select>
+    <div class="strip-divider"></div>
+    <span class="input-label">Sort</span>
+    <select class="sort-select" id="sort-select" onchange="changeSort(this.value)">
+      <option value="unreviewed">Unreviewed first</option>
+      <option value="added">Added order</option>
+      <option value="attention">Needs attention</option>
+      <option value="flagged">Flagged first</option>
+      <option value="status">Status</option>
+    </select>
+    <button class="btn btn-bulk" id="bulk-verify-btn" onclick="bulkVerify()">✓ Verify selected</button>
+    <button class="btn btn-bulk-flag" id="bulk-flag-btn" onclick="openBulkFlagModal()">⚑ Flag selected</button>
+  </div>
+
+  <!-- Log table -->
+  <div class="log-panel" id="log-panel">
+    <div class="log-empty" id="log-empty">
+      <div class="log-empty-icon">📋</div>
+      <div>No files yet. Paste a PDF path above to get started.</div>
+    </div>
+    <table id="log-table" style="display:none">
+      <thead>
+        <tr>
+          <th style="width:44px;padding-left:16px">
+            <input type="checkbox" id="select-all" onchange="toggleSelectAll(this)">
+          </th>
+          <th class="sortable" data-col="filename" onclick="sortByCol('filename')">Filename<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="year" onclick="sortByCol('year')">Year<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="product" onclick="sortByCol('product')">Product<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="crop" onclick="sortByCol('crop')">Crop<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="target" onclick="sortByCol('target')">Pest<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="fields" onclick="sortByCol('fields')">Fields<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="flagged" onclick="sortByCol('flagged')">Flagged?<span class="sort-ind"></span></th>
+          <th class="sortable" data-col="status" onclick="sortByCol('status')">Status<span class="sort-ind"></span></th>
+        </tr>
+      </thead>
+      <tbody id="log-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- Resize handle -->
+  <div class="resize-handle" id="resize-handle"></div>
+
+  <!-- Checker panel -->
+  <div class="checker-panel" id="checker-panel">
+    <div class="checker-header">
+      <div class="checker-title">QC Checker</div>
+      <div class="checker-filename" id="checker-filename">—</div>
+      <button class="btn btn-recheck" id="recheck-btn" onclick="runRecheck()">↻ Re-extract</button>
+    </div>
+    <div class="checker-body" id="checker-body">
+      <div class="checker-empty">
+        <div class="checker-empty-icon">🔍</div>
+        <div>Click a row to inspect<br>extracted vs source values</div>
+      </div>
+    </div>
+    <div class="checker-actions" id="checker-actions" style="display:none">
+      <button class="btn btn-verify" onclick="markVerified()">✓ Looks Good</button>
+      <button class="btn btn-flag"   onclick="openFlagModal()">⚑ Flag</button>
+      <div class="kbd-hint">
+        <kbd>↑</kbd><kbd>↓</kbd> move &nbsp; <kbd>V</kbd> verify + next &nbsp; <kbd>F</kbd> flag
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let rows = [];                 // every row, in DB (added) order
+let activeFilename = "";
+let pendingOverwritePath = "";
+let pendingFolderPaths = [];
+let sortMode = "unreviewed";
+let sortCol = "";              // active column-sort key ("" = a dropdown mode)
+let sortDir = "asc";           // "asc" | "desc" for column sorts
+
+// Injected from config.py so the objective template names the right ingredient.
+const ACTIVE_INGREDIENT = "{{ active_ingredient or 'Demothrin' }}";
+
+// Preset flag reasons (radio buttons in the flag modal). Add or reword freely.
+const FLAG_PRESETS = [
+  "Incomplete / In Progress",
+  "Blank Render / Manual Check",
+  "Wrong Product / Treatment",
+  "Format Variant (labels differ)",
+  "Other (free text below)",
+];
+
+let flagTargets = [];   // which filenames the flag modal will apply to
+
+const FIELDS = [
+  { key:'year',       label:'Year' },
+  { key:'product',    label:'Product' },
+  { key:'crop',       label:'Crop' },
+  { key:'target',     label:'Target' },
+  { key:'objective',  label:'Objective' },
+  { key:'location',   label:'Location' },
+  { key:'country',    label:'Country' },
+  { key:'cooperator', label:'Cooperator' },
+];
+
+// ── Init ───────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  loadAll();
+  populateBatches();
+  initResize();
+  initKeyboard();
+});
+
+let currentBatch = "";   // which batch the view shows ('' = active working set)
+
+async function loadAll(batch) {
+  if (batch === undefined) batch = currentBatch;
+  currentBatch = batch;
+  try {
+    const q = batch ? ('?batch=' + encodeURIComponent(batch)) : '';
+    const res = await fetch('/load' + q);
+    rows = await res.json();
+    resort();
+    updateCounts();
+  } catch(e) {
+    toast('Could not load data', 'error');
+  }
+}
+
+// ── Batches ──────────────────────────────────────────────────────────────────
+async function populateBatches() {
+  try {
+    const res = await fetch('/batches');
+    const list = await res.json();   // [{batch, count}]
+    const finalized = list.filter(b => b.batch && b.batch.startsWith('batch_'))
+                          .sort((a, b) => a.batch.localeCompare(b.batch));
+    const sel = document.getElementById('batch-select');
+    sel.innerHTML = '<option value="">Active</option>'
+      + finalized.map(b => `<option value="${b.batch}">${b.batch} (${b.count})</option>`).join('')
+      + '<option value="__all__">All batches</option>';
+    sel.value = currentBatch;
+  } catch(_) {}
+}
+
+function changeBatch(v) {
+  loadAll(v);
+  const btn = document.getElementById('clear-batch-btn');
+  if (btn) btn.disabled = (v !== "");   // you can only clear the active list
+}
+
+async function clearBatch() {
+  if (currentBatch !== "") { toast('Switch to Active to clear the working list', 'error'); return; }
+  if (!rows.length) { toast('The active list is already empty', 'error'); return; }
+  if (!confirm(
+      `Finalize the current working list (${rows.length} files) as a new batch and clear it from view?\n\n`
+    + `The data stays in the record and in your exports; it just moves out of the active list.`)) return;
+  try {
+    const res = await fetch('/clear_batch', { method: 'POST' });
+    const data = await res.json();
+    if (data.error) { toast(data.error, 'error'); return; }
+    await loadAll("");
+    await populateBatches();
+    toast(`Saved as ${data.batch} (${data.count} files). Active list cleared.`, 'success');
+  } catch(e) {
+    toast('Could not clear batch', 'error');
+  }
+}
+
+// ── Sorting / triage ───────────────────────────────────────────────────────
+// "Needs attention" floats the riskiest rows to the top: unverified
+// first, then by how many fields are blank or ambiguous. QC the top of
+// the list carefully, spot-check the bottom.
+function displayedRows() {
+  const copy = rows.slice();
+  if (sortMode === 'col' && sortCol) {
+    copy.sort((a, b) => {
+      const ae = colEmpty(a, sortCol), be = colEmpty(b, sortCol);
+      if (ae && !be) return 1;        // empty values always sink to the bottom
+      if (be && !ae) return -1;
+      const av = colValue(a, sortCol), bv = colValue(b, sortCol);
+      const cmp = av < bv ? -1 : av > bv ? 1 : 0;
+      return sortDir === 'desc' ? -cmp : cmp;
+    });
+  } else if (sortMode === 'unreviewed') {
+    // Untouched (UNVERIFIED) float to the top; anything you've already
+    // looked at (verified OR flagged) sinks to the bottom. As you work,
+    // the green/red reviewed rows pile up at the bottom, so when they
+    // start showing at the top you know you've lapped the batch.
+    const reviewed = s => (s === 'UNVERIFIED' ? 0 : 1);
+    copy.sort((a, b) => reviewed(a.status) - reviewed(b.status));
+  } else if (sortMode === 'attention') {
+    const statusRank = { UNVERIFIED: 0, FLAGGED: 1, VERIFIED: 2 };
+    copy.sort((a, b) =>
+      (statusRank[a.status] - statusRank[b.status]) ||
+      ((b.blanks + b.ambiguous * 2) - (a.blanks + a.ambiguous * 2)));
+  } else if (sortMode === 'status') {
+    copy.sort((a, b) =>
+      (STATUS_RANK[effectiveStatus(a)] ?? 9) - (STATUS_RANK[effectiveStatus(b)] ?? 9));
+  } else if (sortMode === 'flagged') {
+    // Anything needing eyes (row flagged OR any hand-flagged cell) on top.
+    const fl = r => (isFlagged(r) ? 0 : 1);
+    copy.sort((a, b) => fl(a) - fl(b));
+  }
+  return copy;
+}
+
+function changeSort(mode) {
+  sortMode = mode;
+  sortCol = '';                 // leaving column-sort mode
+  resort();
+  updateSortIndicators();
+}
+
+// Live sort: the list re-sorts on every render, so verifying or flagging a row
+// moves it into place right away (reviewed rows sink under "Unreviewed first",
+// etc.). Column sorts stay put on a status change since flagging doesn't touch
+// those keys. resort() is kept as an alias of renderTable so existing callers
+// (load, scan, re-extract, header click) keep working.
+function resort() {
+  renderTable();
+}
+
+// ── Click-a-header column sort ───────────────────────────────────────────────
+const STATUS_RANK = { FLAGGED: 0, RECHECK: 1, UNVERIFIED: 2, VERIFIED: 3 };
+
+function flagScore(r) {
+  return (r.status === 'FLAGGED' ? 2 : 0)
+       + ((r.cell_flags && r.cell_flags.length) ? 1 : 0);
+}
+
+function colValue(r, col) {
+  switch (col) {
+    case 'filename': return (r.filename || '').toLowerCase();
+    case 'year':     return r.year ? (parseInt(r.year, 10) || 0) : 0;
+    case 'product':  return (r.product || '').toLowerCase();
+    case 'crop':     return (r.crop || '').toLowerCase();
+    case 'location': return (r.location || '').toLowerCase();
+    case 'target':   return (r.target || '').toLowerCase();
+    case 'fields':   return (r.blanks || 0) + (r.ambiguous || 0) * 2;
+    case 'flagged':  return flagScore(r);
+    case 'status':   return STATUS_RANK[effectiveStatus(r)] ?? 9;
+    default:         return '';
+  }
+}
+
+function colEmpty(r, col) {
+  if (col === 'year') return !r.year;
+  if (['filename', 'product', 'crop', 'location', 'target'].includes(col)) return !r[col];
+  return false;
+}
+
+function defaultDir(col) {
+  return (col === 'flagged') ? 'desc' : 'asc';   // surface flags first
+}
+
+function sortByCol(col) {
+  if (sortMode === 'col' && sortCol === col) {
+    sortDir = (sortDir === 'asc') ? 'desc' : 'asc';   // toggle on repeat click
+  } else {
+    sortMode = 'col'; sortCol = col; sortDir = defaultDir(col);
+  }
+  const sel = document.getElementById('sort-select');
+  if (sel) sel.selectedIndex = -1;       // dropdown no longer the active sort
+  resort();
+  updateSortIndicators();
+}
+
+function updateSortIndicators() {
+  document.querySelectorAll('th.sortable').forEach(th => {
+    const ind = th.querySelector('.sort-ind');
+    const active = (sortMode === 'col' && th.dataset.col === sortCol);
+    th.classList.toggle('sorted', active);
+    if (ind) ind.textContent = active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+  });
+}
+
+// ── Table rendering ────────────────────────────────────────────────────────
+function fieldChips(r) {
+  const parts = [];
+  if (r.ambiguous > 0) parts.push(`<span class="chip ambig">${r.ambiguous} ambig</span>`);
+  if (r.blanks > 0)    parts.push(`<span class="chip warn">${r.blanks} blank</span>`);
+  if (!parts.length)   parts.push(`<span class="chip ok">✓ all</span>`);
+  return parts.join('');
+}
+
+// A row "needs eyes" if its status is FLAGGED, or it has any
+// manually-flagged cells.
+function isFlagged(r) {
+  return r.status === 'FLAGGED' || (r.cell_flags && r.cell_flags.length > 0);
+}
+
+// The Flagged? column: Y/N rollup plus a small format tag.
+// A re-extract that changed a previously-VERIFIED row bumps it to FLAGGED with
+// a "Re-extracted:" note. We surface that as its own visible RECHECK status
+// (blue) so it reads apart from a normal flag.
+function effectiveStatus(r) {
+  if (r.status === 'FLAGGED' && (r.note || '').startsWith('Re-extracted:')) return 'RECHECK';
+  return r.status;
+}
+
+function flaggedCell(r) {
+  const es   = effectiveStatus(r);
+  const cell = r.cell_flags && r.cell_flags.length > 0;
+  const fmt    = r.format || 'AIR';
+  let chips = '';
+  if (es === 'RECHECK')      chips += `<span class="flag-chip recheck" title="Re-extract changed this, re-check">⚑ recheck</span>`;
+  else if (es === 'FLAGGED') chips += `<span class="flag-chip struct" title="Row flagged">⚑ row</span>`;
+  if (cell)   chips += `<span class="flag-chip cell" title="${r.cell_flags.length} flagged cell(s)">⚑ cell</span>`;
+  if (!chips) chips = `<span class="flag-yn no">N</span>`;
+  return chips + `<span class="fmt-tag ${fmt}">${fmt}</span>`;
+}
+
+function renderTable() {
+  const tbody = document.getElementById('log-tbody');
+  const table = document.getElementById('log-table');
+  const empty = document.getElementById('log-empty');
+
+  tbody.innerHTML = '';
+
+  if (!rows.length) {
+    table.style.display = 'none';
+    empty.style.display = 'flex';
+    return;
+  }
+
+  table.style.display = '';
+  empty.style.display = 'none';
+
+  displayedRows().forEach(r => {
+    const tr = document.createElement('tr');
+    tr.dataset.filename = r.filename;
+    const es = effectiveStatus(r);
+    if (es === 'FLAGGED') tr.classList.add('flagged-row');
+    else if (es === 'RECHECK') tr.classList.add('recheck-row');
+    else if (es === 'VERIFIED') tr.classList.add('verified-row');
+    if (r.cell_flags && r.cell_flags.length) tr.classList.add('has-cell-flag');
+    if (r.filename === activeFilename) tr.classList.add('selected');
+
+    tr.innerHTML = `
+      <td style="padding-left:16px">
+        <input type="checkbox" class="row-cb" data-filename="${escAttr(r.filename)}"
+               onclick="event.stopPropagation()" onchange="updateBulkBar()">
+      </td>
+      <td class="filename" title="${escAttr(r.filename)}">${escHtml(r.filename)}</td>
+      <td class="year">${r.year || '—'}</td>
+      <td class="product" title="${escAttr(r.product)}">${escHtml(r.product) || '—'}</td>
+      <td class="crop">${escHtml(r.crop) || '—'}</td>
+      <td class="target" title="${escAttr(r.target)}">${escHtml(r.target) || '—'}</td>
+      <td>${fieldChips(r)}</td>
+      <td class="flagged-col">${flaggedCell(r)}</td>
+      <td><span class="badge ${effectiveStatus(r)}">${effectiveStatus(r)}</span></td>
+    `;
+
+    tr.addEventListener('click', e => {
+      if (e.target.type === 'checkbox') return;
+      selectRow(r.filename);
+    });
+
+    tbody.appendChild(tr);
+  });
+}
+
+// "Reflagged" = rows the re-extract bumped from VERIFIED back to FLAGGED for a
+// re-check. They live in the FLAGGED status, so we pull them out into their own
+// blue tile and show the remaining (plain) flagged separately.
+function reflaggedCount() {
+  return rows.filter(r => r.status === 'FLAGGED'
+    && (r.note || '').startsWith('Re-extracted:')).length;
+}
+
+function setCounts(c) {
+  const re = reflaggedCount();
+  document.getElementById('count-unverified').textContent = c.UNVERIFIED ?? 0;
+  document.getElementById('count-flagged').textContent    = Math.max(0, (c.FLAGGED ?? 0) - re);
+  document.getElementById('count-reflagged').textContent  = re;
+  document.getElementById('count-verified').textContent   = c.VERIFIED ?? 0;
+}
+
+// Native Windows pickers (server opens the dialog, sends back the path)
+async function pickFile() {
+  try {
+    const res  = await fetch('/select_file', { method: 'POST' });
+    const data = await res.json();
+    if (data.error)     { toast(data.error, 'warn'); return; }
+    if (data.cancelled) return;
+    document.getElementById('path-input').value = data.path;
+    addByPath();
+  } catch(e) { toast('File picker failed', 'error'); }
+}
+
+async function pickFolder() {
+  try {
+    const res  = await fetch('/select_folder', { method: 'POST' });
+    const data = await res.json();
+    if (data.error)     { toast(data.error, 'warn'); return; }
+    if (data.cancelled) return;
+    document.getElementById('folder-input').value = data.folder;
+    scanFolder();
+  } catch(e) { toast('Folder picker failed', 'error'); }
+}
+
+function updateCounts() {
+  const re = reflaggedCount();
+  document.getElementById('count-unverified').textContent =
+    rows.filter(r => r.status === 'UNVERIFIED').length;
+  document.getElementById('count-flagged').textContent =
+    rows.filter(r => r.status === 'FLAGGED').length - re;
+  document.getElementById('count-reflagged').textContent = re;
+  document.getElementById('count-verified').textContent =
+    rows.filter(r => r.status === 'VERIFIED').length;
+}
+
+function getRow(filename) {
+  return rows.find(r => r.filename === filename);
+}
+
+// ── Bulk verify ────────────────────────────────────────────────────────────
+function checkedFilenames() {
+  return Array.from(document.querySelectorAll('.row-cb:checked'))
+              .map(cb => cb.dataset.filename);
+}
+
+function toggleSelectAll(cb) {
+  document.querySelectorAll('.row-cb').forEach(c => c.checked = cb.checked);
+  updateBulkBar();
+}
+
+function updateBulkBar() {
+  const n = checkedFilenames().length;
+  const vbtn = document.getElementById('bulk-verify-btn');
+  const fbtn = document.getElementById('bulk-flag-btn');
+  vbtn.textContent = `✓ Verify selected (${n})`;
+  vbtn.classList.toggle('show', n > 0);
+  fbtn.textContent = `⚑ Flag selected (${n})`;
+  fbtn.classList.toggle('show', n > 0);
+}
+
+async function bulkVerify() {
+  const filenames = checkedFilenames();
+  if (!filenames.length) return;
+  try {
+    const res  = await fetch('/bulk_verify', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ filenames })
+    });
+    const data = await res.json().catch(() => ({}));
+    filenames.forEach(f => { const r = getRow(f); if (r) r.status = 'VERIFIED'; });
+    document.getElementById('select-all').checked = false;
+    renderTable(); updateBulkBar();
+    updateCounts();   // count the current view (batch), not the whole db
+    toast(`Verified ${filenames.length} file${filenames.length!==1?'s':''}`, 'success');
+  } catch(e) {
+    toast('Bulk verify failed', 'error');
+  }
+}
+
+// ── Keyboard QC ────────────────────────────────────────────────────────────
+// Arrow keys (or j/k) walk the table, V verifies and jumps to the next
+// unverified row, F opens the flag modal. Mouse optional.
+function initResize() {
+  const handle = document.getElementById('resize-handle');
+  const grid   = document.getElementById('main-grid');
+  if (!handle || !grid) return;
+
+  let dragging = false;
+
+  handle.addEventListener('mousedown', e => {
+    dragging = true;
+    handle.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';   // stop text selecting while dragging
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    // The QC panel is the right column. Its width is the distance from
+    // the mouse to the right edge of the window. Clamp so it can't get
+    // uselessly thin or eat the whole table.
+    const panelWidth = window.innerWidth - e.clientX;
+    const min = 320;
+    const max = Math.min(window.innerWidth - 360, 960);
+    const w = Math.max(min, Math.min(panelWidth, max));
+    grid.style.gridTemplateColumns = `1fr 6px ${w}px`;
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+}
+
+function initKeyboard() {
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (document.querySelector('.modal-overlay.show')) return;
+
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); moveSelection(1); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); moveSelection(-1); }
+    else if (e.key === 'v' || e.key === 'V') { if (activeFilename) markVerified(); }
+    else if (e.key === 'f' || e.key === 'F') { if (activeFilename) openFlagModal(); }
+  });
+}
+
+function moveSelection(delta) {
+  const disp = displayedRows();
+  if (!disp.length) return;
+  let idx = disp.findIndex(r => r.filename === activeFilename);
+  idx = idx === -1 ? 0 : Math.min(Math.max(idx + delta, 0), disp.length - 1);
+  selectRow(disp[idx].filename);
+}
+
+function advanceToNextUnverified() {
+  const disp = displayedRows();
+  const idx = disp.findIndex(r => r.filename === activeFilename);
+  // First try the next unverified after the current position.
+  for (let i = idx + 1; i < disp.length; i++) {
+    if (disp[i].status === 'UNVERIFIED') { selectRow(disp[i].filename); return; }
+  }
+  // None after (e.g. the row we just actioned sank to the bottom under
+  // "Unreviewed first") so wrap to the first unverified from the top.
+  for (let i = 0; i < disp.length; i++) {
+    if (disp[i].status === 'UNVERIFIED' && disp[i].filename !== activeFilename) {
+      selectRow(disp[i].filename); return;
+    }
+  }
+}
+
+// ── Checker ────────────────────────────────────────────────────────────────
+async function selectRow(filename) {
+  activeFilename = filename;
+  renderTable();
+
+  const tr = document.querySelector(`tr[data-filename="${cssEscape(filename)}"]`);
+  if (tr) tr.scrollIntoView({ block: 'nearest' });
+
+  document.getElementById('checker-filename').textContent = filename;
+  document.getElementById('checker-actions').style.display = 'flex';
+  document.getElementById('recheck-btn').classList.add('show');
+
+  const body = document.getElementById('checker-body');
+  body.innerHTML = '<div class="checker-empty"><div class="spinner"></div></div>';
+
+  try {
+    const res  = await fetch(`/check?filename=${encodeURIComponent(filename)}`);
+    const data = await res.json();
+    if (data.error) {
+      body.innerHTML = `<div class="checker-empty" style="color:var(--flagged)">${escHtml(data.error)}</div>`;
+      return;
+    }
+    renderChecker(data);
+  } catch(e) {
+    body.innerHTML = `<div class="checker-empty" style="color:var(--flagged)">Error loading checker</div>`;
+  }
+}
+
+function confChip(conf) {
+  if (conf === 'ok')        return `<span class="chip ok">ok</span>`;
+  if (conf === 'ambiguous') return `<span class="chip ambig">ambiguous</span>`;
+  if (conf === 'empty')     return `<span class="chip warn">blank</span>`;
+  return `<span class="chip none">n/a</span>`;
+}
+
+function renderChecker(data) {
+  const body = document.getElementById('checker-body');
+  let html = '';
+
+  if (data.note) {
+    html += `<div class="checker-notice flagnote">⚑ Flag note: ${escHtml(data.note)}</div>`;
+  }
+  if (data.warning) {
+    html += `<div class="checker-notice">${escHtml(data.warning)}</div>`;
+  }
+  if (data.changed && data.changed.length) {
+    html += `
+      <div class="apply-bar">
+        <span>↻ ${data.changed.length} field${data.changed.length!==1?'s':''} differ with the current extractor</span>
+        <button class="btn btn-primary" style="padding:6px 12px;font-size:12px"
+                onclick="applyRecheck()">Apply fresh values</button>
+      </div>`;
+  } else if (data.fresh) {
+    html += `<div class="checker-notice" style="border-color:var(--verified-border);background:var(--verified-bg);color:var(--verified)">
+      ↻ Re-extracted: every field matches what's stored.</div>`;
+  }
+
+  const cellFlags = (getRow(activeFilename) && getRow(activeFilename).cell_flags) || [];
+  const rowFmt    = (getRow(activeFilename) && getRow(activeFilename).format) || 'AIR';
+
+  html += FIELDS.map(f => {
+    const stored  = (data.stored && data.stored[f.key]) || '';
+    const source  = (data.sources && data.sources[f.key]) || '';
+    const conf    = data.confidence ? data.confidence[f.key] : null;
+    const hasFresh = data.fresh && data.changed && data.changed.includes(f.key);
+    const freshVal = hasFresh ? (data.fresh[f.key] || '') : null;
+    const flagged  = cellFlags.includes(f.key);
+    const objLabel = '+ boilerplate';
+
+    return `
+      <div class="check-card ${hasFresh ? 'changed' : ''} ${flagged ? 'cell-flagged' : ''}" data-field="${escAttr(f.key)}">
+        <div class="check-card-label">
+          <span>${f.label}</span>
+          <span class="label-right">
+            ${(f.key === 'objective' && !stored)
+              ? `<button class="obj-suggest-btn" onclick="insertObjective()">${objLabel}</button>` : ''}
+            ${confChip(conf)}
+            <button class="cell-flag-btn ${flagged ? 'on' : ''}" title="Flag this field for review"
+                    onclick="toggleCellFlag('${escAttr(f.key)}')">⚑</button>
+            ${source ? `<button class="btn-snippet" onclick="toggleSnippet(this, '${escAttr(f.key)}')">PDF ▸</button>` : ''}
+          </span>
+        </div>
+        <div class="check-row">
+          <div class="check-row-label extracted">Stored</div>
+          <div class="check-row-value ${stored ? '' : 'empty'}">${escHtml(stored) || '(blank)'}</div>
+        </div>
+        ${hasFresh ? `
+        <div class="check-row">
+          <div class="check-row-label fresh">Fresh</div>
+          <div class="check-row-value fresh-value ${freshVal ? '' : 'empty'}">${escHtml(freshVal) || '(blank)'}</div>
+        </div>` : ''}
+        <div class="check-row">
+          <div class="check-row-label source">Source</div>
+          <div class="check-row-value source-text">${escHtml(source) || '(not found)'}</div>
+        </div>
+        <div class="snippet-row" data-field="${escAttr(f.key)}" style="display:none"></div>
+      </div>`;
+  }).join('');
+
+  body.innerHTML = html;
+}
+
+// Lazy-load the cropped PDF image only when asked: each snippet opens
+// the PDF server-side, so loading all eight automatically would be slow.
+async function toggleSnippet(btn, fieldKey) {
+  const card = btn.closest('.check-card');
+  const slot = card.querySelector(`.snippet-row[data-field="${cssEscape(fieldKey)}"]`);
+  const open = slot.style.display !== 'none';
+
+  if (open) {
+    slot.style.display = 'none';
+    btn.textContent = 'PDF ▸';
+    return;
+  }
+
+  slot.style.display = '';
+  btn.textContent = 'PDF ▾';
+
+  if (!slot.dataset.loaded) {
+    slot.innerHTML = `<div class="snippet-fail">Loading snippet...</div>`;
+    const url = `/snippet?filename=${encodeURIComponent(activeFilename)}&field=${encodeURIComponent(fieldKey)}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const label = (FIELDS.find(f => f.key === fieldKey) || {}).label || '';
+      slot.innerHTML = `<img src="${objUrl}" alt="PDF snippet" title="Click to enlarge">`;
+      slot.querySelector('img').addEventListener('click',
+        () => openSnippetModal(objUrl, label));
+      slot.dataset.loaded = '1';
+    } else {
+      let msg = 'Snippet unavailable';
+      try { msg = (await res.json()).error || msg; } catch(_) {}
+      slot.innerHTML = `<div class="snippet-fail">${escHtml(msg)}</div>`;
+    }
+  }
+}
+
+function openSnippetModal(src, label) {
+  document.getElementById('snippet-modal-title').textContent =
+    label ? `PDF region: ${label}` : 'PDF region';
+  document.getElementById('snippet-modal-body').innerHTML =
+    `<img src="${src}" alt="PDF snippet">`;
+  document.getElementById('snippet-modal').classList.add('show');
+}
+
+function closeSnippetModal() {
+  document.getElementById('snippet-modal').classList.remove('show');
+}
+
+// Esc closes the lightbox; Enter submits the flag modal (unless typing
+// in the note box, where Enter should make a newline).
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeSnippetModal(); closeFlagModal(); }
+  const flagOpen = document.getElementById('flag-modal').classList.contains('show');
+  if (flagOpen && e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    submitFlag();
+  }
+});
+
+// ── Re-extraction (regression check) ───────────────────────────────────────
+async function runRecheck() {
+  if (!activeFilename) return;
+  const body = document.getElementById('checker-body');
+  body.innerHTML = '<div class="checker-empty"><div class="spinner"></div><div>Re-extracting from PDF...</div></div>';
+  try {
+    const res  = await fetch(`/recheck?filename=${encodeURIComponent(activeFilename)}`);
+    const data = await res.json();
+    if (data.error) {
+      body.innerHTML = `<div class="checker-empty" style="color:var(--flagged)">${escHtml(data.error)}</div>`;
+      return;
+    }
+    renderChecker(data);
+  } catch(e) {
+    body.innerHTML = `<div class="checker-empty" style="color:var(--flagged)">Error re-extracting</div>`;
+  }
+}
+
+async function applyRecheck() {
+  if (!activeFilename) return;
+  try {
+    const res  = await fetch('/apply_recheck', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ filename: activeFilename })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error, 'error'); return; }
+    const i = rows.findIndex(r => r.filename === data.filename);
+    if (i !== -1) rows[i] = data;
+    renderTable(); updateCounts();
+    toast('Stored values updated from fresh extraction', 'success');
+    selectRow(data.filename);
+  } catch(e) {
+    toast('Could not apply fresh values', 'error');
+  }
+}
+
+// ── Verify / Flag ──────────────────────────────────────────────────────────
+async function markVerified() {
+  if (!activeFilename) return;
+  const res  = await fetch('/verify', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ filename: activeFilename })
+  });
+  const data = await res.json().catch(() => ({}));
+  updateRowStatus(activeFilename, 'VERIFIED');
+  updateCounts();   // count the current view (batch), not the whole db
+  toast('Marked as Verified ✓', 'success');
+  advanceToNextUnverified();
+}
+
+function renderFlagPresets() {
+  const wrap = document.getElementById('flag-presets');
+  wrap.innerHTML = FLAG_PRESETS.map((label, i) => `
+    <label class="flag-preset">
+      <input type="radio" name="flagpreset" value="${escAttr(label)}" ${i===0?'checked':''}
+             onchange="markChosenPreset(this)">
+      <span>${escHtml(label)}</span>
+    </label>`).join('');
+  const checked = wrap.querySelector('input:checked');
+  if (checked) markChosenPreset(checked);
+}
+
+function markChosenPreset(input) {
+  document.querySelectorAll('.flag-preset').forEach(el => el.classList.remove('chosen'));
+  input.closest('.flag-preset').classList.add('chosen');
+}
+
+// Combine the chosen preset and the optional free text into one note.
+function composeFlagNote() {
+  const checked = document.querySelector('input[name="flagpreset"]:checked');
+  let preset = checked ? checked.value : '';
+  if (preset.startsWith('Other')) preset = '';   // "Other" = free text only
+  const extra = document.getElementById('flag-note').value.trim();
+  return [preset, extra].filter(Boolean).join(': ');
+}
+
+function openFlagModal() {
+  if (!activeFilename) return;
+  flagTargets = [activeFilename];
+  document.getElementById('flag-modal-title').textContent = 'Flag for Review';
+  document.getElementById('flag-fname').textContent = activeFilename;
+  document.getElementById('flag-note').value = '';
+  renderFlagPresets();
+  document.getElementById('flag-modal').classList.add('show');
+}
+
+function openBulkFlagModal() {
+  const targets = checkedFilenames();
+  if (!targets.length) return;
+  flagTargets = targets;
+  document.getElementById('flag-modal-title').textContent =
+    `Flag ${targets.length} selected`;
+  document.getElementById('flag-fname').textContent =
+    `${targets.length} file${targets.length!==1?'s':''} will be flagged with the same reason`;
+  document.getElementById('flag-note').value = '';
+  renderFlagPresets();
+  document.getElementById('flag-modal').classList.add('show');
+}
+
+function closeFlagModal() {
+  document.getElementById('flag-modal').classList.remove('show');
+}
+
+async function submitFlag() {
+  const note = composeFlagNote();
+  const targets = flagTargets.slice();
+  const bulk = targets.length > 1;
+  closeFlagModal();
+  try {
+    const res = await fetch(bulk ? '/bulk_flag' : '/flag', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(bulk ? { filenames: targets, note }
+                                : { filename: targets[0], note })
+    });
+    const data = await res.json().catch(() => ({}));
+    targets.forEach(f => { const r = getRow(f); if (r) { r.status = 'FLAGGED'; r.note = note; } });
+    if (bulk) document.getElementById('select-all').checked = false;
+    renderTable(); updateBulkBar();
+    updateCounts();   // count the current view (batch), not the whole db
+    toast(bulk ? `Flagged ${targets.length} files` : 'Flagged for review', 'error');
+    if (!bulk) advanceToNextUnverified();   // auto-advance after a single flag
+  } catch(e) {
+    toast('Flag failed', 'error');
+  }
+}
+
+// Objective boilerplate: build a templated objective from the row's
+// product / pest / crop for reports that don't carry one.
+function buildObjectiveText() {
+  const row = getRow(activeFilename) || {};
+  const product = row.product || '[Product]';
+  const pest    = row.target  || '[Pest]';
+  const crop    = row.crop    || '[Crop]';
+  return `Evaluating ${ACTIVE_INGREDIENT} (as ${product}) for the control of ${pest} in ${crop}`;
+}
+
+async function insertObjective() {
+  if (!activeFilename) return;
+  try {
+    const res = await fetch('/set_objective', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ filename: activeFilename, value: buildObjectiveText() })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error, 'error'); return; }
+    const i = rows.findIndex(r => r.filename === data.filename);
+    if (i !== -1) rows[i] = data;
+    renderTable();
+    toast('Objective filled from template', 'success');
+    selectRow(activeFilename);   // refresh the checker so the new value shows
+  } catch(e) {
+    toast('Could not fill objective', 'error');
+  }
+}
+
+// Bulk re-extract: re-run the current extractor over every file in the log
+// and refresh stored values. Preserves your QC work (verified rows stay
+// verified unless their values changed, in which case they get re-flagged).
+async function reextractAll() {
+  const n = rows.length;
+  if (!n) { toast('No files to re-extract', 'error'); return; }
+  if (!confirm(
+      `Re-extract all ${n} file(s) with the current extractor?\n\n`
+    + `Verified rows stay verified unless their values change (those get `
+    + `re-flagged for a look). Everything else refreshes in place.`)) return;
+
+  showLoading(`Re-extracting 0 / ${n}...`, true);
+  setProgress(0, n);
+  let done = 0, changed = 0, reflagged = 0, missing = 0;
+
+  try {
+    const res = await fetch('/reextract_all', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ mode: 'flag_changed' })
+    });
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let   buf     = '';
+
+    while (true) {
+      const { value, done: streamDone } = await reader.read();
+      if (streamDone) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const r = JSON.parse(line);
+          done++;
+          if (!r.ok)       missing++;
+          if (r.changed)   changed++;
+          if (r.reflagged) reflagged++;
+          document.getElementById('loading-text').textContent =
+            `Re-extracting ${done} / ${r.total}...`;
+          setProgress(done, r.total);
+        } catch(_) {}
+      }
+    }
+
+    hideLoading();
+    await loadAll();
+    let msg = `Re-extracted ${done}. ${changed} changed`;
+    if (reflagged) msg += `, ${reflagged} reflagged`;
+    if (missing)   msg += `, ${missing} skipped (file missing)`;
+    toast(msg, 'success');
+  } catch(e) {
+    hideLoading();
+    toast('Re-extract failed', 'error');
+  }
+}
+
+// Manual per-field flag (the "eyeball this value" red flag). Distinct from the
+// auto blank/ambiguous chips; rides into the Excel export as a red-filled cell.
+// We update the one card in place (so open PDF snippets don't collapse) and
+// refresh the table so the Flagged? column reflects it.
+async function toggleCellFlag(fieldKey) {
+  if (!activeFilename) return;
+  try {
+    const res = await fetch('/toggle_cell_flag', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ filename: activeFilename, field: fieldKey })
+    });
+    const data = await res.json();
+    if (data.error) { toast('Could not flag field', 'error'); return; }
+    const r = getRow(activeFilename);
+    if (r) r.cell_flags = data.cell_flags;
+    const on = data.cell_flags.includes(fieldKey);
+    const card = document.querySelector(`.check-card[data-field="${cssEscape(fieldKey)}"]`);
+    if (card) {
+      card.classList.toggle('cell-flagged', on);
+      const btn = card.querySelector('.cell-flag-btn');
+      if (btn) btn.classList.toggle('on', on);
+    }
+    renderTable();   // Flagged? column rollup updates
+  } catch(e) {
+    toast('Could not flag field', 'error');
+  }
+}
+
+function updateRowStatus(filename, status) {
+  const row = getRow(filename);
+  if (row) row.status = status;
+  renderTable();
+  updateCounts();
+}
+
+// ── Add single PDF ─────────────────────────────────────────────────────────
+async function addByPath(overwrite = false) {
+  const input = document.getElementById('path-input');
+  const path  = (pendingOverwritePath || input.value).trim();
+  if (!path) return;
+
+  showLoading('Extracting fields...');
+  try {
+    const res = await fetch('/add', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ path, overwrite })
+    });
+    hideLoading();
+
+    if (res.status === 409) {
+      const data = await res.json();
+      pendingOverwritePath = path;
+      document.getElementById('dupe-fname').textContent = data.filename;
+      document.getElementById('dupe-modal').classList.add('show');
+      return;
+    }
+
+    const data = await res.json();
+    if (data.error) { toast(data.error, 'error'); return; }
+
+    rows = rows.filter(r => r.filename !== data.filename);
+    rows.push(data);
+    resort(); updateCounts();
+    input.value = ''; pendingOverwritePath = '';
+    toast(`Added: ${data.filename}`, 'success');
+    selectRow(data.filename);
+  } catch(e) {
+    hideLoading();
+    toast('Error processing file', 'error');
+  }
+}
+
+document.getElementById('path-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addByPath();
+});
+
+function closeDupeModal() {
+  document.getElementById('dupe-modal').classList.remove('show');
+  pendingOverwritePath = '';
+}
+function confirmOverwrite() {
+  document.getElementById('dupe-modal').classList.remove('show');
+  addByPath(true);
+}
+
+// ── Folder scan ────────────────────────────────────────────────────────────
+async function scanFolder() {
+  const input  = document.getElementById('folder-input');
+  const folder = input.value.trim();
+  if (!folder) return;
+
+  showLoading('Scanning folder...');
+  try {
+    const res  = await fetch('/add_folder', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ folder })
+    });
+    hideLoading();
+    const data = await res.json();
+    if (data.error) { toast(data.error, 'error'); return; }
+
+    showFolderModal(data);
+  } catch(e) {
+    hideLoading();
+    toast('Error scanning folder', 'error');
+  }
+}
+
+document.getElementById('folder-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') scanFolder();
+});
+
+function showFolderModal(data) {
+  document.getElementById('folder-modal-title').textContent =
+    `Found ${data.total} PDF${data.total !== 1 ? 's' : ''} in folder`;
+
+  let html = '';
+  if (data.new.length) {
+    html += `<div class="folder-list-section">
+      <div class="folder-list-title new-color">✓ New — ${data.new.length} file${data.new.length!==1?'s':''}</div>`;
+    data.new.forEach(f => { html += `<div class="folder-file-item">${escHtml(f)}</div>`; });
+    html += `</div>`;
+  }
+  if (data.dupes.length) {
+    html += `<div class="folder-list-section">
+      <div class="folder-list-title dupe-color">⚑ Already in log — ${data.dupes.length}</div>`;
+    data.dupes.forEach(f => { html += `<div class="folder-file-item" style="color:var(--muted)">${escHtml(f)}</div>`; });
+    html += `</div>`;
+  }
+
+  document.getElementById('folder-modal-body').innerHTML = html;
+  document.getElementById('folder-modal-actions').innerHTML = `
+    <button class="btn btn-secondary" onclick="closeFolderModal()">Cancel</button>
+    ${data.new.length ? `<button class="btn btn-primary" onclick="processFolder(false)">Process ${data.new.length} New</button>` : ''}
+    ${data.dupes.length ? `<button class="btn btn-secondary" style="color:var(--unverified);border-color:var(--unverified-border)" onclick="processFolder(true)">Process All (overwrite dupes)</button>` : ''}
+  `;
+
+  pendingFolderPaths = { newOnly: data.new_paths,
+                         all: data.new_paths.concat(data.dupe_paths || []) };
+  document.getElementById('folder-modal').classList.add('show');
+}
+
+function closeFolderModal() {
+  document.getElementById('folder-modal').classList.remove('show');
+}
+
+async function processFolder(includeDupes) {
+  document.getElementById('folder-modal').classList.remove('show');
+  const paths = includeDupes ? pendingFolderPaths.all : pendingFolderPaths.newOnly;
+  const total = paths.length;
+
+  showLoading(`Processing 0 / ${total}...`, true);
+  setProgress(0, total);
+
+  let done = 0, ok = 0, fail = 0;
+
+  try {
+    const res = await fetch('/process_folder_stream', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ paths })
+    });
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let   buf     = '';
+
+    while (true) {
+      const { value, done: streamDone } = await reader.read();
+      if (streamDone) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const r = JSON.parse(line);
+          done++;
+          if (r.ok) {
+            ok++;
+            rows = rows.filter(row => row.filename !== r.filename);
+            rows.push(r);
+          } else {
+            fail++;
+          }
+          document.getElementById('loading-text').textContent =
+            `Processing ${done} / ${total}...`;
+          setProgress(done, total);
+        } catch(_) {}
+      }
+    }
+
+    hideLoading();
+    resort();
+    updateCounts();
+    document.getElementById('folder-input').value = '';
+    pendingFolderPaths = [];
+
+    if (fail === 0) toast(`Added ${ok} file${ok!==1?'s':''}`, 'success');
+    else toast(`${ok} added, ${fail} failed`, 'warn');
+
+    if (rows.length) selectRow(rows[rows.length - 1].filename);
+
+  } catch(e) {
+    hideLoading();
+    toast('Error processing folder', 'error');
+  }
+}
+
+// ── Export ─────────────────────────────────────────────────────────────────
+function exportExcel() {
+  window.location = '/export';
+  toast('Downloading Excel...', 'info');
+}
+
+// ── UI helpers ─────────────────────────────────────────────────────────────
+function showLoading(msg, showProg) {
+  document.getElementById('loading-text').textContent = msg || 'Processing...';
+  const pw = document.getElementById('progress-wrap');
+  showProg ? pw.classList.add('show') : pw.classList.remove('show');
+  document.getElementById('loading-overlay').classList.add('show');
+}
+
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.remove('show');
+}
+
+function setProgress(done, total) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById('progress-fill').style.width  = pct + '%';
+  document.getElementById('progress-label').textContent = `${done} / ${total}`;
+}
+
+let toastTimer;
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3800);
+}
+
+function escHtml(str) {
+  return String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(str) { return escHtml(str).replace(/'/g,'&#39;'); }
+function cssEscape(str) {
+  return (window.CSS && CSS.escape) ? CSS.escape(str)
+       : String(str).replace(/["\\]/g, '\\$&');
+}
+</script>
+</body>
+</html>
